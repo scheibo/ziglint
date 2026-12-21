@@ -402,13 +402,13 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     // track the files we've already seen to make sure we don't get stuck in loops
     // or double-lint files due to symlinks.
-    var seen = std.StringHashMap(void).init(arena_allocator);
+    var seen: std.StringHashMap(void) = .empty;
     defer {
         var key_iterator = seen.keyIterator();
         while (key_iterator.next()) |key| {
             allocator.free(key.*);
         }
-        seen.deinit();
+        seen.deinit(allocator);
     }
 
     const cwd_path = try std.process.currentPathAlloc(io, arena_allocator);
@@ -594,7 +594,7 @@ fn lint(
         return 0; // no faults, since we already checked this path
     }
     const real_path = try alloc.dupe(u8, real_path_slice);
-    try seen.put(real_path, {});
+    try seen.put(alloc, real_path, {});
 
     const file = std.Io.Dir.cwd().openFile(io, file_name, .{
         .allow_directory = if (builtin.target.os.tag == .windows) false else true,

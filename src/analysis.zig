@@ -34,12 +34,12 @@ pub const SourceCodeFaultTracker = struct {
             .alloc = alloc,
             .faults = .empty,
             // https://github.com/ziglang/zig/issues/6919 :(
-            .ziglint_disabled_lines = std.AutoHashMap(usize, void).init(alloc),
+            .ziglint_disabled_lines = .empty,
         };
     }
 
     pub fn disable_line(self: *SourceCodeFaultTracker, line_number: u32) !void {
-        try self.ziglint_disabled_lines.put(line_number, {});
+        try self.ziglint_disabled_lines.put(self.alloc, line_number, {});
         for (self.faults.items, 0..) |fault, idx| {
             if (fault.line_number == line_number) {
                 _ = self.faults.swapRemove(idx);
@@ -56,7 +56,7 @@ pub const SourceCodeFaultTracker = struct {
 
     pub fn deinit(self: *SourceCodeFaultTracker) void {
         self.faults.deinit(self.alloc);
-        self.ziglint_disabled_lines.deinit();
+        self.ziglint_disabled_lines.deinit(self.alloc);
     }
 };
 
@@ -167,8 +167,8 @@ pub const ASTAnalyzer = struct {
         if (self.file_as_struct) try file_as_struct.check_tree(alloc, &faults, file_name, tree);
 
         // TODO: look through AST nodes for other rule enforcements
-        var dupe_import = @import("rules/dupe_import.zig").DupeImport.init(alloc);
-        defer dupe_import.deinit();
+        var dupe_import: @import("rules/dupe_import.zig").DupeImport = .empty;
+        defer dupe_import.deinit(alloc);
 
         var i: u32 = 0;
         while (i < tree.nodes.len) : (i += 1) {
